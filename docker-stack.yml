@@ -1,0 +1,48 @@
+version: '3.8'
+
+networks:
+  overlay-net:
+    driver: overlay
+    attachable: true
+
+volumes:
+  postgres-data:
+
+configs:
+  nginx-config:
+    file: ./nginx/nginx.conf
+
+services:
+  nginx:
+    image: nginx:latest
+    deploy:
+      mode: global              # Равное число нод (по одному на каждую ноду)
+      placement:
+        constraints:
+          - node.role == worker
+    networks:
+      - overlay-net
+    ports:
+      - "80:80"
+    configs:
+      - source: nginx-config
+        target: /etc/nginx/nginx.conf
+
+  postgres:
+    image: postgres:15
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.db == true    # Привязка к ноде с лейблом
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: mydb
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - overlay-net
+    ports:
+      - "5432:5432"
